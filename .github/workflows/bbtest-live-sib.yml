@@ -1,0 +1,32 @@
+name: bbtest-live-sib
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        required: true
+        default: 'bbtest-art-sib'
+permissions:
+  contents: write
+jobs:
+  sib1:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: liveart
+        uses: ./liveart
+        with:
+          tag: ${{ inputs.tag }}
+          sleep_seconds: '300'
+          gh_token: ${{ github.token }}
+  sib2:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: stagger
+        run: sleep 15
+      - name: liveart
+        uses: ./liveart
+        with:
+          tag: ${{ inputs.tag }}
+          sleep_seconds: '300'
+          gh_token: ${{ github.token }}
