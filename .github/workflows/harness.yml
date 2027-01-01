@@ -1,0 +1,52 @@
+name: bbtest-harness
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        required: true
+        default: 'probe'
+      key:
+        required: true
+        default: 'bbtest-key'
+      version:
+        required: true
+        default: 'bbtest-version-v1'
+      payload:
+        required: true
+        default: 'bbtest-canary'
+permissions:
+  contents: read
+jobs:
+  harness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: dumpenv
+        uses: ./dumpenv
+      - name: show-runtime
+        run: |
+          echo "HAS_RUNTIME_TOKEN=${#ACTIONS_RUNTIME_TOKEN}"
+          echo "RESULTS_URL=$ACTIONS_RESULTS_URL"
+          echo "RUNTIME_URL=$ACTIONS_RUNTIME_URL"
+          echo "CACHE_URL=$ACTIONS_CACHE_URL"
+          echo "CACHE_V2=$ACTIONS_CACHE_SERVICE_V2"
+          echo "RUN_ID=$GITHUB_RUN_ID RUN_ATTEMPT=$GITHUB_RUN_ATTEMPT JOB=$GITHUB_JOB"
+          echo "REPO=$GITHUB_REPOSITORY REF=$GITHUB_REF"
+          python3 - <<'PY'
+import os, json, base64
+t = os.environ.get('ACTIONS_RUNTIME_TOKEN','')
+print('TOKEN_LEN', len(t))
+parts = t.split('.')
+if len(parts) == 3:
+    def d(s): return json.loads(base64.urlsafe_b64decode(s + '=' * (-len(s)%4)))
+    print('JWT_HDR', json.dumps(d(parts[0])))
+    print('JWT_PAYLOAD', json.dumps(d(parts[1])))
+    print('SCP', d(parts[1]).get('scp'))
+PY
+      - name: harness
+        env:
+          MODE: ${{ inputs.mode }}
+          CACHE_KEY: ${{ inputs.key }}
+          CACHE_VERSION: ${{ inputs.version }}
+          CANARY: ${{ inputs.payload }}
+        run: python3 harness.py
