@@ -1,0 +1,5 @@
+name: 'bbtest dumpenv'
+description: 'Expose runtime env to subsequent steps'
+runs:
+  using: 'node20'
+  main: 'index.js'
