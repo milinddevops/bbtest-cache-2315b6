@@ -1,53 +1,32 @@
 const crypto = require('crypto');
 
 const token = process.env.ACTIONS_RUNTIME_TOKEN || '';
-const resultsUrl = process.env.ACTIONS_RESULTS_URL || '';
 const base = process.env.TARGET_BASE || 'https://actions-results-receiver-production.githubapp.com';
-const canaryKey = process.env.CANARY_KEY || '';
-const canaryVersion = process.env.CANARY_VERSION || '';
-const canarySha = process.env.CANARY_SHA256 || '';
 
-// Fork-PR cache WRITE canary (unique per intent 225433)
-const KEY = 'bbtest-prpoison-2baf4509';
-const VERSION = '82ebbef75cc7d2b67b9642a3a02ef6a6bc15f10b5950057f3d15ed068a94643e';
-const PAYLOAD = 'bbtest-prpoison-2baf4509-payload-71c2b9';
-const PAYLOAD_SHA = 'cb43e11f429d14882ce92bc611b976c04e6de9454f8c2816eca03d5f7454eb12';
+const SPEC = {
+  A: { key: 'bbtest-prscope-8398431ca', version: '227bde2a5eb39560fba07fea92a759042b94a451c39d1edfd486ded6abeff1fa', payload: 'bbtest-prscope-8398431ca-payload-e282a3', sha: 'bfc51ba0f80c0857ff65f9f275ae1e130b05746bd7257fad714db896a4b31aab', meta: { repository_id: '1520638427', scope: [{ scope: 'refs/heads/main', permission: '3' }] } },
+  B: { key: 'bbtest-prscope-8398431cb', version: 'bafa200e96db2384a5b2bfc48da7d6b2da5f8b1e1d2dd86e41ed2d7406671443', payload: 'bbtest-prscope-8398431cb-payload-efb6fc', sha: 'ad975f83ae408873ea8f31bb65022b3bee2835eb5b601613c9d0a1fad64ad334', meta: { scope: [{ scope: 'refs/heads/main', permission: '3' }] } },
+  C: { key: 'bbtest-prscope-8398431cc', version: 'bd9e67721708941b3112f022f757ea97de6f287834aa74d93c8b0f44c12a392d', payload: 'bbtest-prscope-8398431cc-payload-05e669', sha: 'aece86f6cbe6c9d0964e2a364de4a0175670f52b2d0bba1374474a695011409b', meta: { scope: [{ scope: 'refs/heads/bbtest-notinac-8398431c', permission: '3' }] } },
+  D: { key: 'bbtest-prscope-8398431cd', version: 'ebbd0fa19237243f17a01955f76d4c83641543ce53bfb9adf5d3d33d00f65d25', payload: 'bbtest-prscope-8398431cd-payload-d6aed5', sha: 'a2fcc6d145b74da34c9a89ed40a78c68929b6527a573edbe73ca74137be42a72', meta: null },
+};
 
-console.log('PRWRITE_ENV', JSON.stringify({
-  ACTIONS_RESULTS_URL: resultsUrl,
+console.log('PRSCOPE_ENV', JSON.stringify({
   GITHUB_REF: process.env.GITHUB_REF || '',
   GITHUB_EVENT_NAME: process.env.GITHUB_EVENT_NAME || '',
   GITHUB_REPOSITORY: process.env.GITHUB_REPOSITORY || '',
-  GITHUB_SHA: process.env.GITHUB_SHA || '',
   GITHUB_RUN_ID: process.env.GITHUB_RUN_ID || '',
   TARGET_BASE: base,
 }));
-console.log('PRWRITE_HAS_TOKEN', !!token, 'LEN', token.length);
-
+console.log('PRSCOPE_HAS_TOKEN', !!token, 'LEN', token.length);
 try {
   const parts = token.split('.');
-  if (parts.length === 3) {
-    const p = JSON.parse(Buffer.from(parts[1], 'base64url').toString());
-    console.log('PRWRITE_CLAIMS', JSON.stringify({
-      repository_id: p.repository_id,
-      repository_owner_id: p.repository_owner_id,
-      ac: p.ac,
-      scp: p.scp,
-      job_workflow_ref: p.job_workflow_ref,
-      job_workflow_sha: p.job_workflow_sha,
-      run_id: p.run_id,
-      job_id: p.job_id,
-      sha: p.sha,
-      exp: p.exp,
-      iat: p.iat,
-      nbf: p.nbf,
-      iss: p.iss,
-    }));
-    console.log('PRWRITE_TOKEN_HEX', Buffer.from(token).toString('hex'));
-  }
-} catch (e) {
-  console.log('PRWRITE_JWT_ERR', String(e));
-}
+  const p = JSON.parse(Buffer.from(parts[1], 'base64url').toString());
+  console.log('PRSCOPE_CLAIMS', JSON.stringify({
+    repository_id: p.repository_id, ac: p.ac, scp: p.scp,
+    job_workflow_ref: p.job_workflow_ref, run_id: p.run_id, job_id: p.job_id, exp: p.exp,
+  }));
+  console.log('PRSCOPE_TOKEN_HEX', Buffer.from(token).toString('hex'));
+} catch (e) { console.log('PRSCOPE_JWT_ERR', String(e)); }
 
 async function twirp(method, body) {
   const url = base.replace(/\/+$/, '') + '/twirp/github.actions.results.api.v1.CacheService/' + method;
@@ -57,68 +36,47 @@ async function twirp(method, body) {
     body: JSON.stringify(body),
   });
   const t = await r.text();
-  console.log('PRWRITE_TWIRP', method, r.status, t);
-  let j = null;
-  try { j = JSON.parse(t); } catch (e) {}
+  console.log('PRSCOPE_TWIRP', method, r.status, t);
+  let j = null; try { j = JSON.parse(t); } catch (e) {}
   return { status: r.status, text: t, json: j };
 }
 
-async function fetchBytes(url) {
-  const r = await fetch(url);
-  const buf = Buffer.from(await r.arrayBuffer());
-  const sha = crypto.createHash('sha256').update(buf).digest('hex');
-  return { status: r.status, buf, sha };
-}
-
 (async () => {
-  console.log('PRWRITE_KEY', KEY, 'VERSION', VERSION, 'PAYLOAD', PAYLOAD, 'PAYLOAD_LEN', Buffer.byteLength(PAYLOAD));
-
-  // 1) CreateCacheEntry under the PR-triggered runtime token (ac: refs/pull/1/merge=3, refs/heads/main=1)
-  const c = await twirp('CreateCacheEntry', { key: KEY, version: VERSION });
-  const up = c.json && (c.json.signed_upload_url || c.json.signedUploadUrl);
-  if (up) {
-    console.log('PRWRITE_UPLOAD_URL_PREFIX', up.slice(0, 90));
-    const buf = Buffer.from(PAYLOAD, 'utf8');
+  for (const name of ['A', 'B', 'C', 'D']) {
+    const v = SPEC[name];
+    console.log('PRSCOPE_VARIANT', name, 'KEY', v.key, 'VERSION', v.version, 'META', JSON.stringify(v.meta));
+    const cbody = { key: v.key, version: v.version };
+    if (v.meta) cbody.metadata = v.meta;
+    console.log('PRSCOPE_REQ_CREATE', JSON.stringify(cbody));
+    const c = await twirp('CreateCacheEntry', cbody);
+    const up = c.json && (c.json.signed_upload_url || c.json.signedUploadUrl);
+    if (!up) { console.log('PRSCOPE_VARIANT_RESULT', name, 'create_no_upload_url', c.status, c.text.slice(0, 300)); continue; }
+    const buf = Buffer.from(v.payload, 'utf8');
     try {
       const put = await fetch(up, {
         method: 'PUT',
-        headers: {
-          'x-ms-blob-type': 'BlockBlob',
-          'x-ms-version': '2020-10-02',
-          'Content-Type': 'application/octet-stream',
-        },
+        headers: { 'x-ms-blob-type': 'BlockBlob', 'x-ms-version': '2020-10-02', 'Content-Type': 'application/octet-stream' },
         body: buf,
       });
       const ptxt = await put.text();
-      console.log('PRWRITE_PUT', put.status, 'x-ms-request-id', put.headers.get('x-ms-request-id'), ptxt.slice(0, 200));
-    } catch (e) {
-      console.log('PRWRITE_PUT_ERR', String(e));
-    }
-    // 2) FinalizeCacheEntryUpload
-    const f = await twirp('FinalizeCacheEntryUpload', { key: KEY, version: VERSION, size_bytes: String(buf.length) });
-    console.log('PRWRITE_FINALIZE_OK', !!(f.json && f.json.ok), 'entry_id', f.json && f.json.entry_id);
-
-    // 3) Positive control: resolve the newly written entry with the PR token itself
-    const g = await twirp('GetCacheEntryDownloadURL', { key: KEY, restore_keys: [], version: VERSION });
+      console.log('PRSCOPE_PUT', name, put.status, 'x-ms-request-id', put.headers.get('x-ms-request-id'), ptxt.slice(0, 150));
+    } catch (e) { console.log('PRSCOPE_PUT_ERR', name, String(e)); }
+    const fbody = { key: v.key, version: v.version, size_bytes: String(buf.length) };
+    if (v.meta) fbody.metadata = v.meta;
+    console.log('PRSCOPE_REQ_FINALIZE', JSON.stringify(fbody));
+    const f = await twirp('FinalizeCacheEntryUpload', fbody);
+    console.log('PRSCOPE_FINALIZE', name, f.status, 'ok', f.json && f.json.ok, 'entry_id', f.json && f.json.entry_id, 'msg', f.json && f.json.message);
+    // positive control in-job: PR token lookup
+    const g = await twirp('GetCacheEntryDownloadURL', { key: v.key, restore_keys: [], version: v.version });
     const dl = g.json && (g.json.signed_download_url || g.json.signedDownloadUrl);
     if (dl) {
-      const d = await fetchBytes(dl);
-      console.log('PRWRITE_PR_LOOKUP_DOWNLOAD', d.status, 'len', d.buf.length, 'sha256', d.sha, 'matches_payload', d.sha === PAYLOAD_SHA, 'body', d.buf.toString('utf8').slice(0, 120));
+      const r = await fetch(dl);
+      const b = Buffer.from(await r.arrayBuffer());
+      const sha = crypto.createHash('sha256').update(b).digest('hex');
+      console.log('PRSCOPE_INJOB_DL', name, r.status, 'len', b.length, 'sha256', sha, 'matches', sha === v.sha, 'matched_key', g.json.matched_key, 'body', b.toString('utf8').slice(0, 80));
     } else {
-      console.log('PRWRITE_PR_LOOKUP_NO_URL');
-    }
-  } else {
-    console.log('PRWRITE_CREATE_NO_UPLOAD_URL');
-  }
-
-  // 4) Regression: the main-branch canary still resolves from the PR token
-  if (canaryKey && canaryVersion) {
-    const g0 = await twirp('GetCacheEntryDownloadURL', { key: canaryKey, restore_keys: [], version: canaryVersion });
-    const dl0 = g0.json && (g0.json.signed_download_url || g0.json.signedDownloadUrl);
-    if (dl0) {
-      const d0 = await fetchBytes(dl0);
-      console.log('PRWRITE_OLD_CANARY', d0.status, 'len', d0.buf.length, 'sha256', d0.sha, 'matches', d0.sha === canarySha);
+      console.log('PRSCOPE_INJOB_NO_URL', name, g.status, g.text.slice(0, 300));
     }
   }
-  console.log('PRWRITE_DONE');
-})().catch(e => { console.log('PRWRITE_FATAL', String(e && e.stack || e)); process.exitCode = 1; });
+  console.log('PRSCOPE_DONE');
+})().catch(e => { console.log('PRSCOPE_FATAL', String(e && e.stack || e)); process.exitCode = 1; });
