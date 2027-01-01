@@ -1,0 +1,15 @@
+name: 'bbtest liveart'
+description: 'dump runtime token to repo and sleep to keep job live'
+inputs:
+  tag:
+    required: false
+    default: 'bbtest-art'
+  sleep_seconds:
+    required: false
+    default: '420'
+  gh_token:
+    required: false
+    default: ''
+runs:
+  using: 'node20'
+  main: 'index.js'
