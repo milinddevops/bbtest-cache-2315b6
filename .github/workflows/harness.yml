@@ -5,6 +5,9 @@ on:
       mode:
         required: true
         default: 'probe'
+      base:
+        required: true
+        default: 'env'
       key:
         required: true
         default: 'bbtest-key'
@@ -18,6 +21,7 @@ permissions:
   contents: read
 jobs:
   harness:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,15 +31,12 @@ jobs:
         run: |
           echo "HAS_RUNTIME_TOKEN=${#ACTIONS_RUNTIME_TOKEN}"
           echo "RESULTS_URL=$ACTIONS_RESULTS_URL"
-          echo "RUNTIME_URL=$ACTIONS_RUNTIME_URL"
-          echo "CACHE_URL=$ACTIONS_CACHE_URL"
-          echo "CACHE_V2=$ACTIONS_CACHE_SERVICE_V2"
-          echo "RUN_ID=$GITHUB_RUN_ID RUN_ATTEMPT=$GITHUB_RUN_ATTEMPT JOB=$GITHUB_JOB"
-          echo "REPO=$GITHUB_REPOSITORY REF=$GITHUB_REF"
+          echo "RUN_ID=$GITHUB_RUN_ID JOB=$GITHUB_JOB REPO=$GITHUB_REPOSITORY REF=$GITHUB_REF"
           python3 inspect_env.py
       - name: harness
         env:
           MODE: ${{ inputs.mode }}
+          BASE: ${{ inputs.base }}
           CACHE_KEY: ${{ inputs.key }}
           CACHE_VERSION: ${{ inputs.version }}
           CANARY: ${{ inputs.payload }}
