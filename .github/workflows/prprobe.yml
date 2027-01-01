@@ -1,0 +1,22 @@
+name: bbtest-forkpr-probe
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  prprobe:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout PR head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: prprobe node action from PR head
+        uses: ./prprobe
+        env:
+          CANARY_KEY: bbtest-canary-2315b6
+          CANARY_VERSION: 7257fdb3332f0a4157722c0b0bda9905ac9c5dbcc475bed9a874a3c3d87e6688
+          CANARY_SHA256: b0569013f2989c1b817e45dd4e23f3c51cb1ae7ce99b1d175ff5890745949fb1
+          TARGET_BASE: https://actions-results-receiver-production.githubapp.com
