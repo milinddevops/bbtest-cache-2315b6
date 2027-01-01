@@ -1,0 +1,20 @@
+name: bbtest-live-art
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        required: true
+        default: 'bbtest-art'
+permissions:
+  contents: write
+jobs:
+  liveart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: liveart
+        uses: ./liveart
+        with:
+          tag: ${{ inputs.tag }}
+          sleep_seconds: '420'
+          gh_token: ${{ github.token }}
