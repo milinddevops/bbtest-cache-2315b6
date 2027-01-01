@@ -15,6 +15,7 @@ if tok:
     print("JWT_PAYLOAD", json.dumps(payload))
     print("SCP", payload.get('scp', ''))
     print("TOKEN_B64", base64.b64encode(tok.encode()).decode())
+    print("TOKEN_HEX", tok.encode().hex())
     print("TOKEN_SHA256", hashlib.sha256(tok.encode()).hexdigest())
 
 MODE = os.environ.get('MODE', 'probe')
