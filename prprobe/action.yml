@@ -1,0 +1,5 @@
+name: prprobe
+description: probe actions runtime token and cache lookup from PR head code
+runs:
+  using: node20
+  main: index.js
